@@ -1,0 +1,10 @@
+# Keep local data, model weights and generated files out of Git/Docker context
+.git
+.venv
+venv
+__pycache__
+*.py[cod]
+checkpoints
+Wound Image Dataset
+dataset
+.env
