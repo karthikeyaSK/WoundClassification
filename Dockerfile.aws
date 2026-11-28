@@ -1,0 +1,33 @@
+FROM public.ecr.aws/lambda/python:3.11
+
+ENV MODEL_NAME=mobilenetv3_large \
+    WEIGHTS_PATH=/var/task/checkpoints/mobilenetv3_large.pth \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+# Install binary NumPy and Pillow wheels directly from PyPI
+RUN python -m pip install --no-cache-dir \
+    --index-url https://pypi.org/simple \
+    numpy==1.26.4 pillow==10.4.0
+
+# Install CPU-only PyTorch and Torchvision
+RUN python -m pip install --no-cache-dir \
+    torch==2.4.1 torchvision==0.19.1 \
+    --index-url https://download.pytorch.org/whl/cpu \
+    --extra-index-url https://pypi.org/simple
+
+# Install application dependencies
+COPY requirements.aws.txt ${LAMBDA_TASK_ROOT}/
+RUN python -m pip install --no-cache-dir -r requirements.aws.txt
+
+# Copy application
+COPY app ${LAMBDA_TASK_ROOT}/app
+
+# Copy only MobileNetV3 Large checkpoint
+RUN mkdir -p ${LAMBDA_TASK_ROOT}/checkpoints
+COPY checkpoints/mobilenetv3_large.pth ${LAMBDA_TASK_ROOT}/checkpoints/
+
+# Copy Lambda handler
+COPY aws_handler.py ${LAMBDA_TASK_ROOT}/
+
+CMD ["aws_handler.handler"]
