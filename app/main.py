@@ -36,7 +36,10 @@ preprocess = transforms.Compose([
     transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
 ])
 
+from app.aws_routes import router as aws_router
+
 app = FastAPI(title="WoundVision Classifier", version="1.0.0")
+app.include_router(aws_router)
 model_lock = threading.RLock()
 active_model: Optional[nn.Module] = None
 active_model_name: Optional[str] = None

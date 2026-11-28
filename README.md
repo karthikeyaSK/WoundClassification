@@ -12,6 +12,7 @@ WoundVision is an academic research prototype with a FastAPI inference backend a
 - Compare several models sequentially using the same image.
 - Export benchmark results to CSV.
 - Run locally with Docker Compose or deploy locally to Minikube.
+- Switch between local inference and AWS Lambda inference from the Streamlit interface.
 
 ## Supported classes
 
@@ -125,6 +126,32 @@ This is an inference-latency comparison, **not an accuracy benchmark**. To measu
 ## Repository hygiene
 
 Do not commit model weights, private datasets, virtual environments, or secrets. The repository ignores common checkpoint and dataset paths. Keep AWS resources out of the local demo; Docker Compose and Minikube run locally.
+
+## Optional AWS Lambda inference
+
+The application can route a prediction through AWS Lambda while keeping AWS credentials on the FastAPI backend. The browser and Streamlit frontend never receive AWS credentials.
+
+The AWS option initially targets the deployed MobileNetV3 Large Lambda function. The nine-model local comparison remains local.
+
+### Configure the backend
+
+1. Deploy the Lambda container and create a function named `wound-mobilenet-classifier` in `ap-southeast-2` (or set `AWS_LAMBDA_FUNCTION_NAME` to your function name).
+2. Give the identity used by the backend only `lambda:InvokeFunction` permission on that function.
+3. On Windows, ensure the AWS CLI profile used by the backend is available under `%USERPROFILE%\\.aws`. Do not copy credentials into the repository or frontend.
+4. From PowerShell at the repository root, start the app with the AWS Compose override:
+
+```powershell
+$env:AWS_LAMBDA_FUNCTION_NAME = "wound-mobilenet-classifier"
+docker compose -f docker-compose.yml -f docker-compose.aws.yml up --build
+```
+
+The override mounts the host AWS shared configuration directory read-only into the backend container only. The backend uses boto3's standard credential chain. The base `docker-compose.yml` remains unchanged for local-only use.
+
+In the Streamlit **Classify image** page, choose **AWS Lambda** under **Inference target**. The backend invokes Lambda synchronously and returns the prediction. The displayed request time includes backend-to-Lambda round-trip time, not just model compute time.
+
+To run local-only mode, continue using `docker compose up --build`.
+
+**Security and cost:** Never commit AWS credentials, access keys, session tokens, or local `.aws` files. Restrict the backend identity to invoking the one Lambda function. AWS usage may incur charges; monitor Billing and Free Tier credits. The AWS option is disabled until the Lambda function name and usable backend credentials are configured.
 
 ## Architecture
 

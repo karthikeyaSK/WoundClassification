@@ -88,7 +88,7 @@ hr { border-color: #26394f !important; }
 [data-testid="stCaptionContainer"] { color: #9eb1c6 !important; }
 footer { visibility: hidden; }
 </style>
-<div class="hero"><h1>WoundVision</h1><p>Wound image classification · model comparison · local inference</p></div>
+<div class="hero"><h1>WoundVision</h1><p>Wound image classification · model comparison · local and AWS inference</p></div>
 """, unsafe_allow_html=True)
 
 def api_get(path, timeout=8):
@@ -111,6 +111,22 @@ def select_model(model_key):
             detail = response.text
         raise RuntimeError(detail)
     return response.json()
+
+def predict_aws(image_bytes, filename):
+    started = time.perf_counter()
+    response = api_post(
+        "/aws/predict",
+        files={"file": (filename, image_bytes, "application/octet-stream")},
+    )
+    elapsed_ms = (time.perf_counter() - started) * 1000
+    if not response.ok:
+        try:
+            detail = response.json().get("detail", response.text)
+        except ValueError:
+            detail = response.text
+        raise RuntimeError(detail)
+    return response.json(), elapsed_ms
+
 
 def predict(model_key, image_bytes, filename):
     select_model(model_key)
@@ -164,12 +180,35 @@ page = st.radio("Workspace", ["Classify image", "Compare models", "System status
 if page == "Classify image":
     st.subheader("Upload an image")
     st.caption("Choose a model with an available trained checkpoint, upload a wound image, and run inference.")
+
+    inference_target = st.radio(
+        "Inference target",
+        ["Local Docker", "AWS Lambda"],
+        horizontal=True,
+        help="AWS Lambda currently runs MobileNetV3 Large. Local inference supports all available checkpoints.",
+        key="inference_target",
+    )
+    if inference_target == "AWS Lambda":
+        try:
+            aws_status = api_get("/aws/status").json()
+            if not aws_status.get("configured"):
+                st.warning("AWS inference is not configured on the backend yet. Configure the Lambda function name and backend AWS credentials.")
+            elif not aws_status.get("credentials_available"):
+                st.warning("AWS Lambda is configured, but the backend cannot find AWS credentials.")
+            else:
+                st.success(f"AWS Lambda configured · {aws_status.get('region')} · {aws_status.get('function_name')}")
+        except requests.RequestException as exc:
+            st.warning(f"Could not check AWS status: {exc}")
     if not available:
         st.warning("No model checkpoints were detected. Add trained .pth files to the local checkpoints/ folder and restart the backend.")
     else:
         options = [m["key"] for m in available]
         default_index = options.index(active) if active in options else 0
-        chosen = st.selectbox("Model architecture", options, index=default_index, format_func=lambda x: MODEL_LABELS[x])
+        if inference_target == "AWS Lambda":
+            chosen = "mobilenetv3_large"
+            st.info("AWS target uses the deployed MobileNetV3 Large model.")
+        else:
+            chosen = st.selectbox("Model architecture", options, index=default_index, format_func=lambda x: MODEL_LABELS[x])
         upload = st.file_uploader("Choose a JPG or PNG image", type=["jpg", "jpeg", "png"])
         if upload:
             image_bytes = upload.getvalue()
@@ -180,7 +219,10 @@ if page == "Classify image":
                 if st.button("Classify image", type="primary", use_container_width=True):
                     with st.spinner(f"Loading {MODEL_LABELS[chosen]} and running prediction..."):
                         try:
-                            result, latency = predict(chosen, image_bytes, upload.name)
+                            if inference_target == "AWS Lambda":
+                                result, latency = predict_aws(image_bytes, upload.name)
+                            else:
+                                result, latency = predict(chosen, image_bytes, upload.name)
                             st.success("Prediction completed")
                             st.markdown(f"### {result['predicted_class']}")
                             st.metric("Model confidence", f"{result['confidence'] * 100:.2f}%")
