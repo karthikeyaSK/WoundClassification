@@ -8,6 +8,7 @@ import timm
 import torch
 import torch.nn as nn
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from PIL import Image, UnidentifiedImageError
 from torchvision import models, transforms
@@ -105,12 +106,13 @@ def root():
 @app.get("/health")
 def health():
     ready = active_model is not None
-    return {
+    payload = {
         "status": "ok" if ready else "not_ready",
         "ready": ready,
         "active_model": active_model_name,
         "error": load_error,
     }
+    return payload if ready else JSONResponse(status_code=503, content=payload)
 
 
 @app.get("/models")
