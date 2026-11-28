@@ -1,91 +1,147 @@
-# WoundVision — Wound Image Classification Benchmark
+# WoundVision — Wound Image Classification
 
-A research prototype for classifying wound images into three dataset labels and comparing lightweight deep-learning architectures through a containerized inference API.
+WoundVision is an academic research prototype with a FastAPI inference backend and a Streamlit interface. Upload an image, choose a model with a trained checkpoint, view the predicted class and confidence, and compare inference latency across models.
 
-> **Research disclaimer:** This project is for academic experimentation only. It is not a medical device, has not been clinically validated, and must not be used to diagnose or make treatment decisions.
+> **Important:** This is an academic prototype, not a medical device. It has not been clinically validated and must not be used for diagnosis or treatment decisions.
 
-## Current backend
+## Features
 
-The FastAPI service in `app/main.py` provides:
+- Upload JPG/JPEG/PNG images through a browser interface.
+- Select one of nine supported model architectures.
+- Display predicted class, confidence, and probabilities for all three classes.
+- Compare several models sequentially using the same image.
+- Export benchmark results to CSV.
+- Run locally with Docker Compose or deploy locally to Minikube.
 
-- `GET /health` — service and model readiness information.
-- `POST /predict` — accepts an image upload and returns the predicted class and probabilities.
-- `/docs` — interactive API documentation when the service is running.
+## Supported classes
 
-The current class labels are `Nomal`, `wound_main`, and `wound_mask`. The spelling `Nomal` is retained to match the existing project code/checkpoint labels.
+The API returns the dataset labels `Nomal`, `wound_main`, and `wound_mask`. The spelling `Nomal` is intentionally retained for compatibility with the existing training labels/checkpoints.
 
-## Model architectures
+## Supported architectures
 
-The project code includes support for these model keys:
+| Model key | Architecture |
+|---|---|
+| `mobilenetv3_large` | MobileNetV3 Large |
+| `mobilevit_s` | MobileViT Small |
+| `tinyvit_5m` | TinyViT 5M |
+| `efficientformer_l1` | EfficientFormer L1 |
+| `swin_tiny` | Swin Transformer Tiny |
+| `edgenext_small` | EdgeNeXt Small |
+| `efficientnet_b0` | EfficientNet-B0 |
+| `convnext_tiny` | ConvNeXt Tiny |
+| `shufflenetv2_x1_0` | ShuffleNet V2 1.0x |
 
-1. MobileNetV3 Large (`mobilenetv3_large`)
-2. MobileViT Small (`mobilevit_s`)
-3. TinyViT 5M (`tinyvit_5m`)
-4. EfficientFormer L1 (`efficientformer_l1`)
-5. Swin Transformer Tiny (`swin_tiny`)
-6. EdgeNeXt Small (`edgenext_small`)
-7. EfficientNet-B0 (`efficientnet_b0`)
-8. ConvNeXt Tiny (`convnext_tiny`)
-9. ShuffleNet V2 1.0x (`shufflenetv2_x1_0`)
+Each model requires a compatible trained checkpoint named exactly `<model_key>.pth` inside the local `checkpoints/` directory. For example, MobileNetV3 Large requires `checkpoints/mobilenetv3_large.pth`.
 
-A model can run only when its compatible trained checkpoint is available.
+**The checkpoint files and dataset are not stored in GitHub.** Put your own trained checkpoints in the local `checkpoints/` folder. The Docker build copies that folder into the backend image, so the folder must exist before building.
 
-## Run locally with Docker
+## Run the full application with Docker Compose
 
-Requirements: Docker Desktop and the project checkpoint directory.
+Requirements: Docker Desktop with Docker Compose, Python is not required on the host.
 
-Build the backend image:
+From the repository root, make sure `checkpoints/` exists and contains at least one compatible checkpoint. Then run:
+
+```bash
+docker compose up --build
+```
+
+Open the app:
+
+- **Frontend:** http://localhost:8501
+- **Backend health:** http://localhost:8000/health
+- **Interactive API docs:** http://localhost:8000/docs
+
+Stop the application with:
+
+```bash
+docker compose down
+```
+
+If the frontend says the backend is not ready, check that a correctly named checkpoint is present and inspect backend logs:
+
+```bash
+docker compose logs backend
+```
+
+## Run the backend without Compose
 
 ```bash
 docker build -t woundvision-backend:local .
-```
-
-Run it:
-
-```bash
 docker run --rm -p 8000:8000 -e MODEL_NAME=mobilenetv3_large woundvision-backend:local
 ```
 
-Open:
+## API endpoints
 
-- Health endpoint: http://localhost:8000/health
-- API documentation: http://localhost:8000/docs
+- `GET /` — basic service information.
+- `GET /health` — readiness, active model, and load error. Returns HTTP 503 when no model is loaded.
+- `GET /models` — supported models and whether each checkpoint file exists.
+- `POST /select-model` — load and activate a model. JSON body: `{"model_name":"mobilenetv3_large"}`.
+- `POST /predict` — multipart image upload under the field name `file`.
 
-The Dockerfile copies the local `checkpoints/` directory into the image. Ensure that directory exists and contains the checkpoint for the selected model before building.
+The API loads one model at a time. Model selection loads the requested checkpoint into memory before replacing the active model. The Kubernetes backend is intentionally configured with one replica so model selection and inference use one shared active model.
 
-## API example
+## Local Kubernetes with Minikube
 
-```bash
-curl -X POST "http://localhost:8000/predict" -F "file=@sample.jpg"
+Build both images inside Minikube's Docker environment so Kubernetes can use the local images without a registry. In Windows CMD, run:
+
+```cmd
+minikube start
+minikube -p minikube docker-env --shell cmd
 ```
 
-The response includes the selected model, predicted class, confidence, and per-class probabilities.
+Copy and execute the `SET ...` environment commands printed by the second command in the same CMD window. Then, from the repository root:
 
-## Benchmarking notes
+```cmd
+docker build -t woundvision-backend:local .
+docker build -t woundvision-frontend:local ./frontend
+kubectl apply -f k8s/namespace.yaml
+kubectl apply -f k8s/backend.yaml
+kubectl apply -f k8s/frontend.yaml
+kubectl get pods -n woundvision
+minikube service woundvision-frontend -n woundvision
+```
 
-- Measure inference latency separately from model loading and container startup.
-- Record the model name, input image, prediction, confidence, and latency for reproducibility.
-- A single-image timing test is not an accuracy evaluation. Accuracy, precision, recall, and F1-score require a labelled held-out test set and a consistent evaluation protocol.
-- Keep benchmark runs sequential when switching a single service between model checkpoints.
+The checkpoint files are baked into the backend image during `docker build`; ensure they exist locally before building. The backend uses one replica because model selection changes the active model in that process. The frontend can be scaled independently if desired.
+
+To remove the Kubernetes demo:
+
+```cmd
+kubectl delete namespace woundvision
+```
+
+## Benchmark interpretation
+
+The comparison page runs the selected models one after another against the same uploaded image. It reports prediction, confidence, and the elapsed time for the prediction HTTP request. The model checkpoint is loaded before that timer starts, so model-loading time is not included.
+
+This is an inference-latency comparison, **not an accuracy benchmark**. To measure accuracy, precision, recall, F1-score, or a confusion matrix, evaluate all models on the same labelled held-out test set using a defined evaluation script.
+
+## Troubleshooting
+
+- **No checkpoints detected:** place one or more compatible `.pth` files in `checkpoints/`, then rebuild/restart the backend.
+- **Checkpoint load error:** verify that the checkpoint architecture, number of output classes, and state-dictionary keys match the model implementation.
+- **Frontend cannot connect:** check `docker compose ps` and `docker compose logs backend frontend`.
+- **Port already in use:** stop the process using port 8000 or 8501, or change the host-side port mapping in `docker-compose.yml`.
 
 ## Repository hygiene
 
-Trained weights and datasets should remain local and should not be committed to Git. The repository's `.gitignore` excludes common checkpoint and dataset paths.
+Do not commit model weights, private datasets, virtual environments, or secrets. The repository ignores common checkpoint and dataset paths. Keep AWS resources out of the local demo; Docker Compose and Minikube run locally.
 
-## Planned workflow
-
-The intended end-to-end workflow is:
+## Architecture
 
 ```text
 Browser
-  |
-Streamlit frontend (planned)
-  |
-FastAPI inference backend
-  |
-Selected PyTorch model + local checkpoint
-  |
-Prediction, class probabilities, latency
+   |
+   v
+Streamlit frontend :8501
+   |
+   v
+FastAPI backend :8000
+   |
+   +--> Model selection + checkpoint
+   |
+   v
+PyTorch CPU inference
+   |
+   v
+Predicted class + confidence + class probabilities
 ```
-
-Local Docker Compose and Minikube deployment can be added to demonstrate service integration, health probes, resource limits, and recovery without incurring cloud infrastructure costs.
