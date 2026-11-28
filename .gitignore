@@ -1,4 +1,5 @@
-checkpoints/
+checkpoints/*
+!checkpoints/.gitkeep
 *.pth
 *.pt
 venv/
