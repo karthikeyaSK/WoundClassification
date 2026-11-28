@@ -70,17 +70,22 @@ def predict(model_key, image_bytes, filename):
 try:
     health_response = api_get("/health")
     health_data = health_response.json()
+    backend_reachable = True
     backend_online = health_response.status_code == 200 and health_data.get("ready", False)
 except requests.RequestException:
+    backend_reachable = False
     backend_online = False
     health_data = {}
 
-if not backend_online:
-    st.error("Backend is not ready. Start the backend and make sure at least one matching checkpoint is present in checkpoints/.")
+if not backend_reachable:
+    st.error("Cannot connect to the backend. Start the services and refresh this page.")
     st.code("docker compose up --build", language="bash")
-    if health_data.get("error"):
-        st.warning(health_data["error"])
     st.stop()
+
+if not backend_online:
+    st.warning("The API is running, but no model is currently loaded. Select any model with an available checkpoint below.")
+    if health_data.get("error"):
+        st.caption(health_data["error"])
 
 try:
     model_data = get_models()
