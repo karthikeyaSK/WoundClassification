@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: woundvision-backend
+  namespace: woundvision
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: woundvision-backend
+  template:
+    metadata:
+      labels:
+        app: woundvision-backend
+    spec:
+      containers:
+        - name: backend
+          image: woundvision-backend:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          env:
+            - name: MODEL_NAME
+              value: mobilenetv3_large
+            - name: CHECKPOINT_DIR
+              value: /app/checkpoints
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 4Gi
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 10
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8000
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: woundvision-backend
+  namespace: woundvision
+spec:
+  type: ClusterIP
+  selector:
+    app: woundvision-backend
+  ports:
+    - port: 8000
+      targetPort: 8000
