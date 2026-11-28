@@ -22,13 +22,71 @@ MODEL_LABELS = {
 st.set_page_config(page_title="WoundVision", page_icon="🩺", layout="wide")
 st.markdown("""
 <style>
-.stApp {background: linear-gradient(135deg,#f4f8fc 0%,#eef5f7 100%);}
-.block-container {padding-top:2rem;max-width:1200px;}
-.hero {padding:1.5rem 1.8rem;border-radius:18px;background:linear-gradient(110deg,#102b46,#126b72);color:white;margin-bottom:1.2rem;}
-.hero h1 {color:white;margin:0;font-size:2.25rem;}
-.hero p {color:#d7edf0;margin:.35rem 0 0 0;}
-.metric-card {background:white;border:1px solid #e1eaf0;border-radius:14px;padding:1rem 1.2rem;}
-.small-muted {color:#64748b;font-size:.9rem;}
+:root { color-scheme: dark; }
+.stApp {
+  background: radial-gradient(circle at 12% 0%, #17324c 0, transparent 32%),
+              radial-gradient(circle at 90% 12%, #123b42 0, transparent 28%),
+              #0b1220;
+  color: #e8eef7;
+}
+html, body, [class*="css"], .stMarkdown, .stText, p, label, small, li {
+  color: #e5edf7 !important;
+}
+.block-container { max-width: 1320px; padding: 2rem 2.2rem 2.5rem; }
+header[data-testid="stHeader"] { background: rgba(11,18,32,.88); }
+.hero {
+  padding: 2rem 2.2rem; border-radius: 22px;
+  background: linear-gradient(115deg, #142b45 0%, #11636b 100%);
+  border: 1px solid rgba(148,210,220,.22);
+  box-shadow: 0 18px 50px rgba(0,0,0,.24);
+  margin-bottom: 1.4rem;
+}
+.hero h1 { color: #fff !important; margin: 0; font-size: 2.55rem; font-weight: 800; letter-spacing: -.04em; }
+.hero p { color: #d5e9ed !important; margin: .45rem 0 0; font-size: 1rem; }
+h1,h2,h3,h4 { color: #f4f8ff !important; letter-spacing: -.02em; }
+div[data-testid="stMetric"] {
+  background: linear-gradient(145deg, #17263a, #111d2e);
+  border: 1px solid #2a4058; padding: 1.1rem 1.25rem;
+  border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.16);
+}
+div[data-testid="stMetric"] label { color: #9fb4ca !important; }
+div[data-testid="stMetric"] [data-testid="stMetricValue"] { color: #f4f8ff !important; }
+div[data-testid="stMetric"] [data-testid="stMetricDelta"] { color: #6ee7c2 !important; }
+div[data-testid="stRadio"] > label, div[data-testid="stSelectbox"] label,
+div[data-testid="stMultiSelect"] label, div[data-testid="stFileUploader"] label {
+  color: #cbd8e7 !important; font-weight: 650;
+}
+div[role="radiogroup"] { gap: .5rem; }
+div[role="radiogroup"] label {
+  background: #142338; border: 1px solid #2b415a;
+  border-radius: 999px; padding: .45rem .9rem;
+}
+div[data-baseweb="select"] > div, div[data-baseweb="input"] > div {
+  background: #111e30 !important; border: 1px solid #344a63 !important;
+  border-radius: 10px !important; color: #f2f6fc !important;
+}
+div[data-baseweb="select"] *, input, textarea { color: #f2f6fc !important; }
+div[data-testid="stFileUploader"] section {
+  background: #111e30; border: 1px dashed #45617e; border-radius: 16px;
+}
+div[data-testid="stFileUploader"] section * { color: #dce8f5 !important; }
+.stButton > button, .stDownloadButton > button {
+  border-radius: 11px; border: 1px solid #20a89b;
+  background: linear-gradient(105deg, #0d9488, #0f766e);
+  color: white !important; font-weight: 750; min-height: 2.8rem;
+  box-shadow: 0 8px 20px rgba(13,148,136,.2);
+}
+.stButton > button:hover, .stDownloadButton > button:hover {
+  border-color: #5eead4; color: white !important;
+  background: linear-gradient(105deg, #0f766e, #115e59);
+}
+div[data-testid="stAlert"] { border-radius: 13px; }
+div[data-testid="stImage"] img { border-radius: 16px; border: 1px solid #344a63; }
+div[data-testid="stDataFrame"] { border: 1px solid #2b4058; border-radius: 12px; overflow: hidden; }
+hr { border-color: #26394f !important; }
+.small-muted { color: #91a5bb !important; font-size: .88rem; }
+[data-testid="stCaptionContainer"] { color: #9eb1c6 !important; }
+footer { visibility: hidden; }
 </style>
 <div class="hero"><h1>WoundVision</h1><p>Wound image classification · model comparison · local inference</p></div>
 """, unsafe_allow_html=True)
